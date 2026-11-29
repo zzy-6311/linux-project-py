@@ -1,0 +1,22 @@
+{
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "torch": "2.9.1+cu128",
+  "data": "G:\\python-project\\linux-project\\linux-project-py\\project\\hdmi-cnn-mouse\\v4\\work\\train640x384-final\\split\\data.yaml",
+  "initial_weights": "G:\\python-project\\linux-project\\linux-project-py\\project\\hdmi-cnn-mouse\\v2\\weights\\yolo26n.pt",
+  "epochs": 50,
+  "shape_HW": [
+    384,
+    640
+  ],
+  "batch": 16,
+  "seed": 42,
+  "train_seconds": 1027.2751969000092,
+  "best": "G:\\python-project\\linux-project\\linux-project-py\\project\\hdmi-cnn-mouse\\v4\\work\\train640x384-final\\640x384\\weights\\best.pt",
+  "metrics_fp32": {
+    "metrics/precision(B)": 1.0,
+    "metrics/recall(B)": 0.9931180483181303,
+    "metrics/mAP50(B)": 0.995,
+    "metrics/mAP50-95(B)": 0.9749114802978998,
+    "fitness": 0.9749114802978998
+  }
+}

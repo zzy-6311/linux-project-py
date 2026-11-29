@@ -1,0 +1,62 @@
+{
+  "320x192": {
+    "input_NCHW": [
+      1,
+      3,
+      192,
+      320
+    ],
+    "sha256": {
+      "best.pt": "3df3e21226070c36203ad5281f00c76153305507085f289576ad9b08f7145998",
+      "model.onnx": "54f2ab8c722d60778d77d24b1304d857855e8605002a9045fa0a8f9189903c58",
+      "model-int8.rknn": "3011635986f967421f53e28ec5bcc7469a0cca1d730ecbede737147302ba4ec9"
+    },
+    "toolkit": "2.5.0",
+    "origin": "inherited"
+  },
+  "320x320": {
+    "input_NCHW": [
+      1,
+      3,
+      320,
+      320
+    ],
+    "sha256": {
+      "best.pt": "6e4009272f8bd001cf655987cf741df28609d3dd2cd8abec091a0db279312775",
+      "model.onnx": "3101e7ece327ffcf98cee53fe1184be4494a84f456f34eadeba456199b58052e",
+      "model-int8.rknn": "7a95aee7834cc29dd6c3b6b604d68592b6bb93d9209f5c2ad7c05a76d40e2658"
+    },
+    "toolkit": "2.5.0",
+    "origin": "inherited"
+  },
+  "640x384": {
+    "input_NCHW": [
+      1,
+      3,
+      384,
+      640
+    ],
+    "sha256": {
+      "best.pt": "397fa57044c447d513c555472044123944efed63d85f6c9205a5f975802dd885",
+      "model.onnx": "817b4b026fc39be1916f3c913602a358207c1267bdc55c35cff9c0f87b5ab7d7",
+      "model-int8.rknn": "f58598c924bcf289db4a48b3f716ab0cda4d671d2c2c8888b6f137c3732729b9"
+    },
+    "toolkit": "2.5.0",
+    "origin": "v4 training"
+  },
+  "640x640": {
+    "input_NCHW": [
+      1,
+      3,
+      640,
+      640
+    ],
+    "sha256": {
+      "best.pt": "271596d55de645e0aae01f2789a83d438d13ade6654350ea82c56e99bdd37527",
+      "model.onnx": "70d6d503df2723aa947af0b97791197c5bf4c6964757ae49e7dff04abf45087e",
+      "model-int8.rknn": "7993b641fde1d9fba69d7c20333da636b26b6b572a743e8a02eda8483ddbccbd"
+    },
+    "toolkit": "2.5.0",
+    "origin": "inherited"
+  }
+}

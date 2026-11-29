@@ -1,0 +1,17 @@
+{
+  "kind": "yolo",
+  "shape_WH": "320x320",
+  "precision": "int8",
+  "toolkit": "2.5.0",
+  "onnx_sha256": "3101e7ece327ffcf98cee53fe1184be4494a84f456f34eadeba456199b58052e",
+  "status": "built",
+  "disabled_fusion_rules": [
+    "fuse_exmatmul_add_mul_exsoftmax13_exmatmul_to_sdpa"
+  ],
+  "optimization_level": 3,
+  "graph_weights_modified": false,
+  "workaround_source": "https://github.com/airockchip/rknn-toolkit2/issues/581",
+  "bytes": 4159819,
+  "sha256": "7a95aee7834cc29dd6c3b6b604d68592b6bb93d9209f5c2ad7c05a76d40e2658",
+  "seconds": 13.230621706000022
+}
