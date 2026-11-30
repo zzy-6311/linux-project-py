@@ -1,0 +1,16 @@
+[Unit]
+Description=RK3588 HDMI inference and mouse bridge
+Wants=hdmi-v5-edid.service sys-kernel-debug.mount
+After=hdmi-v5-edid.service sys-kernel-debug.mount systemd-modules-load.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/hdmi-v4
+Environment=OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+ExecStart=/bin/sh /usr/local/libexec/hdmi-v5-start
+Restart=on-failure
+RestartSec=3s
+
+[Install]
+WantedBy=multi-user.target

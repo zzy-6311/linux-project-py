@@ -1,0 +1,9 @@
+[Unit]
+Description=Program RK3588 HDMI input EDID
+After=systemd-modules-load.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=45s
+ExecStart=/bin/sh /usr/local/libexec/hdmi-v5-edid

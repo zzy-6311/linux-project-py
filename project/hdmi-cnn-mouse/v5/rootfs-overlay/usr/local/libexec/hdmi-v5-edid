@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+
+edid=/opt/hdmi-v4/app/edid/1080p120-rkp3589.bin
+hpd=/sys/class/hdmirx/hdmirx/status
+readback=$(mktemp)
+hpd_off=0
+cleanup() {
+    if [ "$hpd_off" -eq 1 ]; then printf 'on\n' > "$hpd"; fi
+    rm -f "$readback"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+while :; do
+    for name_file in /sys/class/video4linux/video*/name; do
+        [ -r "$name_file" ] || continue
+        [ "$(cat "$name_file")" = stream_hdmirx ] || continue
+        [ -w "$hpd" ] || continue
+        node=${name_file%/name}
+        node=/dev/${node##*/}
+        printf 'off\n' > "$hpd"
+        hpd_off=1
+        sleep 6
+        v4l2-ctl -d "$node" --set-edid="pad=0,file=$edid,format=raw"
+        v4l2-ctl -d "$node" --get-edid="format=raw,file=$readback"
+        cmp "$edid" "$readback"
+        sleep 6
+        printf 'on\n' > "$hpd"
+        hpd_off=0
+        echo "1080p120 EDID loaded on $node; HDMI HPD restored"
+        exit 0
+    done
+    sleep 1
+done

@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+systemctl is-active --quiet hdmi-v5-edid.service ||
+    systemctl start hdmi-v5-edid.service
+modprobe zzy_mouse_bridge
+if [ "$(cat /sys/class/udc/fc000000.usb/state)" != configured ]; then
+    echo 'Waiting for USB OTG host'
+    exit 1
+fi
+python3 -B app/driver_control.py start
+exec taskset -c 4-7 python3 -B -u app/launch.py \
+    --allow-custom-1080p120 --scale-method nearest-neighbour --no-videorate --mouse-control

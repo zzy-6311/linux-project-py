@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import signal
 import threading
 import time
@@ -43,6 +44,8 @@ def main():
     parser.add_argument('--model', default=str(PROJECT_ROOT / 'weights' / '320x192' / 'model-int8.rknn'))
     parser.add_argument('--conf', type=float, default=0.25)
     parser.add_argument('--ai-rate', type=int, default=120, help='检测分支最高采集帧率')
+    parser.add_argument('--hud-rate', type=int, choices=range(1, 121), default=15,
+                        metavar='1-120', help='叠加层检查更新的频率上限')
     parser.add_argument('--duration', type=float, default=0, help='0 表示持续运行')
     parser.add_argument('--mouse-control', action='store_true', help='后退侧键切换 AI 开关，启动仍为 OFF')
     parser.add_argument('--direct-bgr', action='store_true', help='对紧凑 BGR 采集帧直接做 OpenCV 缩放')
@@ -128,21 +131,24 @@ def main():
         'videoconvert ! video/x-raw,format=BGR ! ')
     rate_chain = '' if args.no_videorate and hz <= args.ai_rate else (
         f'videorate drop-only=true max-rate={args.ai_rate} ! ')
+    kms_info = subprocess.check_output(['gst-inspect-1.0', 'kmssink'], text=True)
+    kms_extra = ' '.join(setting for setting in ('fullscreen=true', 'sync-mode=none')
+                         if re.search(r'^  ' + setting.split('=')[0] + r'\s+:', kms_info, re.M))
     description = (
         f'v4l2src device={device} io-mode=dmabuf ! '
         f'video/x-raw,format={fmt},width={iw},height={ih},framerate={round(hz*100)}/100 ! tee name=t '
         't. ! queue max-size-buffers=2 max-size-bytes=0 max-size-time=0 leaky=downstream ! '
         f'kmssink name=video fd={fd} connector-id=219 plane-id=59 '
-        'fullscreen=true force-aspect-ratio=true sync=false sync-mode=none skip-vsync=true '
+        f'{kms_extra} sync=false skip-vsync=true '
         'plane-properties="props,zpos=(uint)0,COLOR_ENCODING=(uint)1,COLOR_RANGE=(uint)0" '
         't. ! queue max-size-buffers=1 max-size-bytes=0 max-size-time=0 leaky=downstream ! '
         f'{rate_chain}'
         f'{scale_chain}'
         'appsink name=ai max-buffers=1 drop=true sync=false wait-on-eos=false '
         'appsrc name=overlay is-live=true format=time do-timestamp=true block=false max-buffers=1 leaky-type=downstream '
-        f'caps="video/x-raw,format=BGRA,width={ow},height={oh},framerate=15/1" ! '
+        f'caps="video/x-raw,format=BGRA,width={ow},height={oh},framerate={args.hud_rate}/1" ! '
         f'kmssink name=hud fd={fd} connector-id=219 plane-id=196 '
-        'fullscreen=true sync=false sync-mode=none skip-vsync=true plane-properties="props,zpos=(uint)2"'
+        f'{kms_extra} sync=false skip-vsync=true plane-properties="props,zpos=(uint)2"'
     )
 
     timings = []
@@ -292,8 +298,10 @@ def main():
             controller.start()
         start = last = last_video = time.monotonic()
         prev_video = prev_ai = change_video = 0
-        video_fps = ai_fps = 0.0
+        hud_submits = prev_hud = 0
+        video_fps = ai_fps = hud_fps = 0.0
         last_active = None
+        previous_overlay = None
         base = np.zeros((oh, ow, 4), np.uint8)
         base[:, :, 3] = 255
         base[vy:vy+vh, vx:vx+vw, 3] = 0
@@ -316,36 +324,45 @@ def main():
             if now-last >= 1:
                 video_fps = (count-prev_video)/(now-last)
                 ai_fps = (result['count']-prev_ai)/(now-last)
+                hud_fps = (hud_submits-prev_hud)/(now-last)
                 print(json.dumps({'video_fps': round(video_fps, 2), 'ai_fps': round(ai_fps, 2),
+                                  'hud_submit_fps': round(hud_fps, 2),
                                   'detect_ms': round(result['ms'], 2), 'npu_ms': round(result['npu_ms'], 2), 'result_age_ms': round(age*1000),
                                   'balls': len(result['boxes']), 'auto': mouse_state['active'],
                                   'capture_to_result_ms': result.get('capture_to_result_ms'),
                                   **{k: result[k] for k in ('capture_age_ms','stale_frames','fence_checks','fence_gap_ms')},
                                   'shots': control.shots if control else 0, **stats}), flush=True)
                 last, prev_video, prev_ai = now, count, result['count']
-            canvas = base.copy()
+                prev_hud = hud_submits
+            boxes = ()
             if age < max(0.5, min(2, result['ms']/1000*2+0.2)):
-                for x1, y1, x2, y2, confidence, cls in result['boxes']:
-                    x1, y1, x2, y2 = map(round, (x1, y1, x2, y2))
+                boxes = tuple((round(x1), round(y1), round(x2), round(y2), round(confidence, 2))
+                              for x1, y1, x2, y2, confidence, _ in result['boxes'])
+            overlay = (boxes, last, mouse_state['active'], control.last_action if control else None)
+            if overlay != previous_overlay:
+                canvas = base.copy()
+                for x1, y1, x2, y2, confidence in boxes:
                     cv2.rectangle(canvas, (x1, y1), (x2, y2), (60, 255, 60, 255), 2)
                     cv2.drawMarker(canvas, ((x1+x2)//2, (y1+y2)//2), (0, 230, 255, 255), cv2.MARKER_CROSS, 14, 2)
                     cv2.putText(canvas, f'ball {confidence:.2f}', (x1, max(24, y1-7)),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.65, (60, 255, 60, 255), 2)
-            cv2.rectangle(canvas, (12, 12), (min(ow-12, 1280), 172), (0, 0, 0, 255), -1)
-            lines = [f'HDMI {iw}x{ih}@{hz:g} -> {ow}x{oh} | aspect preserved',
-                     f'VIDEO: {video_fps:.1f} FPS | AI: {ai_fps:.1f} FPS | DETECT: {result["ms"]:.0f} ms',
-                     f'YOLO26n 320x192 / NPU INT8 | balls: {len(result["boxes"])} | result age: {age*1000:.0f} ms'
-                     if result['at'] else 'YOLO26n 320x192 / NPU INT8 | waiting for detection',
-                     f'AUTO: {"ON" if mouse_state["active"] else "OFF"} | rear side button toggles | {control.last_action}'
-                     if control else 'AUTO: disabled (preview only)']
-            for i, line in enumerate(lines):
-                cv2.putText(canvas, line, (28, 43+36*i), cv2.FONT_HERSHEY_SIMPLEX, 0.76, (255, 255, 255, 255), 1)
-            buf = gst.alloc(None, canvas.nbytes, None)
-            if not buf: raise MemoryError('Overlay allocation failed')
-            if gst.fill(buf, 0, C.c_void_p(canvas.ctypes.data), canvas.nbytes) != canvas.nbytes:
-                gst.mini_unref(buf); raise RuntimeError('Overlay copy failed')
-            if gst.push(source, buf) != 0: raise RuntimeError('Overlay push failed')
-            stop.wait(max(0, 1/15-(time.monotonic()-now)))
+                cv2.rectangle(canvas, (12, 12), (min(ow-12, 1280), 172), (0, 0, 0, 255), -1)
+                lines = [f'HDMI {iw}x{ih}@{hz:g} -> {ow}x{oh} | aspect preserved',
+                         f'VIDEO: {video_fps:.1f} FPS | NPU: {ai_fps:.1f} FPS | HUD: {hud_fps:.1f} FPS',
+                         f'YOLO26n 320x192 / NPU INT8 | balls: {len(result["boxes"])} | result age: {age*1000:.0f} ms'
+                         if result['at'] else 'YOLO26n 320x192 / NPU INT8 | waiting for detection',
+                         f'AUTO: {"ON" if mouse_state["active"] else "OFF"} | rear side button toggles | {control.last_action}'
+                         if control else 'AUTO: disabled (preview only)']
+                for i, line in enumerate(lines):
+                    cv2.putText(canvas, line, (28, 43+36*i), cv2.FONT_HERSHEY_SIMPLEX, 0.76, (255, 255, 255, 255), 1)
+                buf = gst.alloc(None, canvas.nbytes, None)
+                if not buf: raise MemoryError('Overlay allocation failed')
+                if gst.fill(buf, 0, C.c_void_p(canvas.ctypes.data), canvas.nbytes) != canvas.nbytes:
+                    gst.mini_unref(buf); raise RuntimeError('Overlay copy failed')
+                if gst.push(source, buf) != 0: raise RuntimeError('Overlay push failed')
+                hud_submits += 1
+                previous_overlay = overlay
+            stop.wait(max(0, 1/args.hud_rate-(time.monotonic()-now)))
     finally:
         stop.set()
         detection_ready.set()
